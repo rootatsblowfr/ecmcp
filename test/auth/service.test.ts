@@ -224,6 +224,59 @@ describe("AuthService", () => {
       );
     });
 
+    it("exposes a student (type E) account as its own student", async () => {
+      const http = makeHttp([
+        mockResponse({ code: 200, token: "", message: "" }),
+        mockResponse(successBody({
+          accounts: [{
+            id: 4242,
+            idLogin: 9001,
+            typeCompte: "E",
+            nom: "Doe",
+            prenom: "Alex",
+            nomEtablissement: "Lycee Victor Hugo",
+            main: true,
+            profile: {
+              sexe: "M",
+              classe: { id: 77, code: "2NDE3", libelle: "Seconde 3", estNote: 1 },
+            },
+          }],
+        }), { "X-Token": "student-token" }),
+      ]);
+      const svc = new AuthService(http, makeStore());
+
+      const result = await svc.login("user", "pass");
+
+      expect(result.status).toBe("authenticated");
+      if (result.status === "authenticated") {
+        expect(result.accounts[0]?.students).toEqual([
+          {
+            id: 4242,
+            name: "Alex Doe",
+            classId: 77,
+            className: "Seconde 3",
+            classCode: "2NDE3",
+            establishment: "Lycee Victor Hugo",
+          },
+        ]);
+      }
+    });
+
+    it("does not invent students for a family account without profile.eleves", async () => {
+      const http = makeHttp([
+        mockResponse({ code: 200, token: "", message: "" }),
+        mockResponse(successBody(), { "X-Token": "t" }),
+      ]);
+      const svc = new AuthService(http, makeStore());
+
+      const result = await svc.login("user", "pass");
+
+      expect(result.status).toBe("authenticated");
+      if (result.status === "authenticated") {
+        expect(result.accounts[0]?.students).toBeUndefined();
+      }
+    });
+
     it("enters the TOTP branch when code 250 has totp=true", async () => {
       const http = makeHttp([
         mockResponse({ code: 200, token: "", message: "" }),
