@@ -1,7 +1,7 @@
 {
   "name": "ecoledirecte-mcp",
   "version": "0.1.0",
-  "description": "Local MCP server (stdio) for EcoleDirecte",
+  "description": "EcoleDirecte MCP server (stdio + Streamable HTTP with OAuth)",
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
@@ -10,13 +10,17 @@
     "dev": "tsc --watch",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "start:http": "node dist/http.js"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.27.1",
-    "zod": "^3.25.0"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/node": "^22.0.0",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"
