@@ -21,6 +21,7 @@ import type {
   ProfileName,
   StoredCredentials,
   StoredSession,
+  StudentInfo,
   AccountInfo,
 } from "./types.js";
 
@@ -969,7 +970,9 @@ function normalizeAccount(account: unknown): AccountInfo | undefined {
   const profile = candidate.profile as Record<string, unknown> | undefined;
   const students = Array.isArray(profile?.eleves)
     ? profile.eleves.flatMap((student) => normalizeStudent(student))
-    : undefined;
+    : candidate.typeCompte === STUDENT_ACCOUNT_TYPE
+      ? normalizeSelfStudent(candidate, profile, name)
+      : undefined;
 
   // Teacher metadata: classes, groups, subjects, modules
   const classes = normalizeTeacherClasses(profile);
@@ -1015,6 +1018,30 @@ function normalizeStudent(student: unknown) {
     ...(typeof classe?.code === "string" ? { classCode: classe.code } : {}),
     ...(typeof candidate.nomEtablissement === "string" ? { establishment: candidate.nomEtablissement } : {}),
   }];
+}
+
+/** `typeCompte` of a student's own login (as opposed to a family account, type "1"). */
+const STUDENT_ACCOUNT_TYPE = "E";
+
+/**
+ * A student account has no `profile.eleves` list: the account itself is the
+ * student (its id is the student id used by the `eleves/{id}` routes) and its
+ * class is exposed directly as `profile.classe`.
+ */
+function normalizeSelfStudent(
+  candidate: Record<string, unknown>,
+  profile: Record<string, unknown> | undefined,
+  name: string,
+): StudentInfo[] {
+  const establishment = typeof candidate.nomEtablissement === "string"
+    ? candidate.nomEtablissement
+    : profile?.nomEtablissement;
+  return normalizeStudent({
+    id: candidate.id,
+    prenom: name,
+    classe: profile?.classe,
+    ...(typeof establishment === "string" ? { nomEtablissement: establishment } : {}),
+  });
 }
 
 /**

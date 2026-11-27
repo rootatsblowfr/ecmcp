@@ -2,6 +2,145 @@
 
 Local [Model Context Protocol](https://modelcontextprotocol.io/) server (stdio) for [EcoleDirecte](https://www.ecoledirecte.com) — the French platform used by students, families, and teachers for homework, messaging, calendars, and more.
 
+> Basé sur [jeromeboivin/EcoleDirecteMCP](https://github.com/jeromeboivin/EcoleDirecteMCP) (MIT, commit `d7b5265`).
+> Ajouts de ce dépôt : prise en charge des **comptes élève**, un **serveur distant (Streamable HTTP) protégé par OAuth**
+> utilisable comme connecteur Claude.ai, et le **déploiement Docker**.
+
+## Déploiement sur un VPS (connecteur Claude.ai)
+
+```
+Claude.ai ──HTTPS──▶ ton reverse proxy ──HTTP──▶ conteneur :3000 ──▶ api.ecoledirecte.com
+                                                    │
+                                                    └─ volume /data : credentials.json, session.json, oauth.json
+```
+
+### 1. Prérequis
+
+- Un VPS avec Docker et Docker Compose.
+- Un sous-domaine (ex. `ecoledirecte.example.com`) qui pointe vers le VPS, servi en **HTTPS** par ton reverse proxy.
+
+### 2. Installation avec le script (recommandé)
+
+```bash
+git clone <ce dépôt> ecoledirecte-mcp && cd ecoledirecte-mcp
+./deploy.sh
+```
+
+Le script :
+1. te demande l'URL publique, le mot de passe admin (Entrée = en générer un) et les identifiants EcoleDirecte de
+   l'élève, puis écrit `.env` en 600 ;
+2. construit l'image ;
+3. **se connecte à EcoleDirecte et t'affiche la question de sécurité dans le terminal** (ou te demande le code
+   TOTP). La réponse est mémorisée pour les connexions suivantes ;
+4. démarre le serveur, attend qu'il soit `healthy` et t'indique l'URL à ajouter dans Claude.ai.
+
+Relancer `./deploy.sh` sert aussi aux mises à jour : il propose de garder la configuration existante.
+`./deploy.sh --no-build` redémarre sans reconstruire.
+
+<details>
+<summary>Installation manuelle (sans le script)</summary>
+
+```bash
+cp .env.example .env && chmod 600 .env
+openssl rand -base64 24   # à mettre dans ADMIN_PASSWORD
+nano .env                 # PUBLIC_URL, ADMIN_PASSWORD, ECOLEDIRECTE_IDENTIFIANT, ECOLEDIRECTE_MOTDEPASSE
+docker compose build
+docker compose run --rm ecoledirecte-mcp node dist/login.js   # question de sécurité
+docker compose up -d
+docker compose logs -f    # doit afficher « MCP endpoint ready at https://…/mcp »
+```
+
+Dans le `.env`, mets les valeurs entre guillemets doubles et échappe `\`, `"` et `$` (`\\`, `\"`, `\$`).
+</details>
+
+Le serveur refuse de démarrer si `PUBLIC_URL` n'est pas en `https://` ou si `ADMIN_PASSWORD` fait moins de 12 caractères.
+
+### 3. Reverse proxy
+
+Fais pointer `https://<ton-domaine>` vers le conteneur, en conservant le header `Host` (c'est le comportement par défaut
+de Caddy, Traefik et Nginx Proxy Manager). Toutes les routes doivent être relayées : `/mcp`, `/authorize`, `/token`,
+`/register`, `/revoke`, `/oauth/approve` et `/.well-known/*`.
+
+- **Proxy installé sur l'hôte** (Nginx, Caddy…) : cible `http://127.0.0.1:3000`. Le `docker-compose.yml` publie le port
+  uniquement sur `127.0.0.1`.
+- **Proxy dans Docker** (Traefik, NPM…) : dans `docker-compose.yml`, supprime le bloc `ports`, décommente `networks`,
+  remplace `proxy` par le nom du réseau de ton proxy, puis cible `http://ecoledirecte-mcp:3000`.
+
+Exemple Nginx :
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+Si plusieurs proxies se suivent (par exemple Cloudflare puis Nginx), mets `TRUST_PROXY=2` pour que la limite de tentatives
+s'applique à la vraie IP du client.
+
+### 4. Ajouter le connecteur dans Claude.ai
+
+1. Claude.ai → **Paramètres → Connecteurs → Ajouter un connecteur personnalisé**.
+2. URL : `https://<ton-domaine>/mcp`. Laisse vides les champs OAuth Client ID et Secret : Claude s'inscrit tout seul.
+3. Une page **« Autoriser l'accès à EcoleDirecte »** s'ouvre : saisis `ADMIN_PASSWORD`, puis **Autoriser**.
+
+Claude reçoit un token d'accès valable 1 h, renouvelé automatiquement grâce à un refresh token de 30 jours (changé à
+chaque renouvellement). Les tokens survivent aux redémarrages du conteneur.
+
+### 5. Connexion EcoleDirecte (question de sécurité)
+
+La réponse à la question de sécurité est enregistrée dans `/data/credentials.json`. Les connexions suivantes, y
+compris après un redémarrage, se font donc sans redemander. Si EcoleDirecte redemande une vérification plus tard,
+deux options :
+
+- **Terminal** : `./deploy.sh login`. Le script arrête le serveur, affiche la question, enregistre la réponse et
+  redémarre le serveur.
+- **Depuis Claude** : demande « Connecte-toi à EcoleDirecte ». Claude appelle l'outil `login`, te montre la question
+  et les réponses possibles, puis envoie ton choix avec `submit_doubleauth` (ou `submit_totp` pour un code TOTP).
+
+Pour vérifier l'état : « Quel est le statut de connexion EcoleDirecte ? » (outil `auth_status`).
+
+### Sécurité
+
+- Seul le détenteur de `ADMIN_PASSWORD` peut autoriser un client. Au bout de 5 mauvais mots de passe, la demande est
+  annulée, et la page est limitée à 20 envois par IP toutes les 15 minutes.
+- Les clients OAuth ne peuvent enregistrer que des URL de retour sur `claude.ai` / `claude.com`
+  (`OAUTH_ALLOWED_REDIRECT_HOSTS`), ce qui empêche d'utiliser la page pour envoyer un code d'accès vers un autre site.
+- Les tokens sont stockés hachés (SHA-256) dans `/data/oauth.json` (0600). Chaque token n'est accepté que pour la ressource `/mcp`.
+- Les requêtes dont le header `Host` n'est pas celui de `PUBLIC_URL` sont refusées.
+- Le conteneur tourne en utilisateur non-root. `/data` est en 0700.
+- **Révoquer tous les accès** : `docker compose exec ecoledirecte-mcp rm /data/oauth.json && docker compose restart`,
+  puis change `ADMIN_PASSWORD` si tu penses qu'il a fuité.
+- Ce serveur utilise l'API privée d'EcoleDirecte (rétro-ingénierie, sans API officielle) : elle peut changer sans
+  préavis.
+
+### Mise à jour et sauvegarde
+
+```bash
+git pull && docker compose up -d --build
+docker run --rm -v ecoledirecte-mcp_ecoledirecte-data:/data -v "$PWD":/backup alpine tar czf /backup/ed-data.tgz -C /data .
+```
+
+(Le nom du volume dépend du dossier du projet : `docker volume ls` pour le retrouver.)
+
+### Variables d'environnement
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `PUBLIC_URL` | — (obligatoire) | Origine HTTPS publique, sans chemin |
+| `ADMIN_PASSWORD` | — (obligatoire, ≥ 12 car.) | Mot de passe de la page d'autorisation OAuth |
+| `ECOLEDIRECTE_IDENTIFIANT` / `ECOLEDIRECTE_MOTDEPASSE` | — | Écrits dans `/data/credentials.json` au démarrage |
+| `ALLOWED_HOSTS` | hôte de `PUBLIC_URL` | Valeurs de `Host` acceptées (séparées par des virgules) |
+| `OAUTH_ALLOWED_REDIRECT_HOSTS` | `claude.ai,claude.com` | Domaines de redirection OAuth autorisés |
+| `TRUST_PROXY` | `1` | Nombre de proxies de confiance devant le conteneur (réglage Express `trust proxy`) |
+| `PORT` / `HOST` | `3000` / `0.0.0.0` | Écoute du serveur HTTP |
+| `ECOLEDIRECTE_DATA_DIR` | `/data` (image Docker) | Dossier de la session, des identifiants et de `oauth.json` |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn` ou `error` |
+
+Sans Docker : `npm ci && npm run build && npm run start:http` avec les mêmes variables.
+
 ## Features (v0.1)
 
 - **Direct login** — authenticates via the EcoleDirecte private API with the GTK bootstrap + credential POST flow.
@@ -15,6 +154,7 @@ Local [Model Context Protocol](https://modelcontextprotocol.io/) server (stdio) 
 - **Family message detail** — opens a selected family message read-only, decodes its content, and mirrors the web UI behavior that may mark it as read.
 - **Student messagerie** — lists student-level messages through the authenticated `eleves/{id}/messages.awp` route.
 - **Student notes** — returns period summaries and grade rows through the authenticated `eleves/{id}/notes.awp` route.
+- **Student accounts** — a student login (`typeCompte` `E`) is exposed as its own student, so every student tool works with it.
 - **Student profile** — returns student identity and class metadata through the authenticated `eleves/{id}.awp` route.
 - **Cahier de textes** — returns homework grouped by day through the authenticated `Eleves/{id}/cahierdetexte.awp` route.
 - **Cahier de textes detail** — returns decoded homework content, lesson content, and typed attachment metadata for a selected day through the authenticated `Eleves/{id}/cahierdetexte/{date}.awp` route.
@@ -326,6 +466,14 @@ LOG_LEVEL=debug   # Set for verbose logging (debug|info|warn|error)
 ```
 src/
 ├── index.ts                          # stdio entrypoint
+├── http.ts                           # HTTP entrypoint (Streamable HTTP + OAuth)
+├── login.ts                          # Interactive terminal login (security question / TOTP)
+├── cli/interactiveLogin.ts           # Prompt loop used by login.ts
+├── bootstrap.ts                      # Shared wiring for both entrypoints
+├── http/app.ts                       # Express app: /mcp, OAuth routes, health check
+├── http/config.ts                    # Environment configuration (fail fast)
+├── http/oauthProvider.ts             # Single-user OAuth provider + consent page
+├── http/oauthStore.ts                # Hashed token / client persistence
 ├── server/tools.ts                   # Auth MCP tool definitions (with profile support)
 ├── server/dataTools.ts               # Family, student, and teacher MCP tool definitions
 └── ecoledirecte/
