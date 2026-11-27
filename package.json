@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "tsc --noEmit",
-    "start:http": "node dist/http.js"
+    "start:http": "node dist/http.js",
+    "login": "node dist/login.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

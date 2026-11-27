@@ -19,16 +19,39 @@ Claude.ai ──HTTPS──▶ ton reverse proxy ──HTTP──▶ conteneur :
 - Un VPS avec Docker et Docker Compose.
 - Un sous-domaine (ex. `ecoledirecte.example.com`) qui pointe vers le VPS, servi en **HTTPS** par ton reverse proxy.
 
-### 2. Configuration
+### 2. Installation avec le script (recommandé)
 
 ```bash
 git clone <ce dépôt> ecoledirecte-mcp && cd ecoledirecte-mcp
+./deploy.sh
+```
+
+Le script :
+1. te demande l'URL publique, le mot de passe admin (Entrée = en générer un) et les identifiants EcoleDirecte de
+   l'élève, puis écrit `.env` en 600 ;
+2. construit l'image ;
+3. **se connecte à EcoleDirecte et t'affiche la question de sécurité dans le terminal** (ou te demande le code
+   TOTP). La réponse est mémorisée pour les connexions suivantes ;
+4. démarre le serveur, attend qu'il soit `healthy` et t'indique l'URL à ajouter dans Claude.ai.
+
+Relancer `./deploy.sh` sert aussi aux mises à jour : il propose de garder la configuration existante.
+`./deploy.sh --no-build` redémarre sans reconstruire.
+
+<details>
+<summary>Installation manuelle (sans le script)</summary>
+
+```bash
 cp .env.example .env && chmod 600 .env
 openssl rand -base64 24   # à mettre dans ADMIN_PASSWORD
 nano .env                 # PUBLIC_URL, ADMIN_PASSWORD, ECOLEDIRECTE_IDENTIFIANT, ECOLEDIRECTE_MOTDEPASSE
-docker compose up -d --build
+docker compose build
+docker compose run --rm ecoledirecte-mcp node dist/login.js   # question de sécurité
+docker compose up -d
 docker compose logs -f    # doit afficher « MCP endpoint ready at https://…/mcp »
 ```
+
+Dans le `.env`, mets les valeurs entre guillemets doubles et échappe `\`, `"` et `$` (`\\`, `\"`, `\$`).
+</details>
 
 Le serveur refuse de démarrer si `PUBLIC_URL` n'est pas en `https://` ou si `ADMIN_PASSWORD` fait moins de 12 caractères.
 
@@ -66,16 +89,17 @@ s'applique à la vraie IP du client.
 Claude reçoit un token d'accès valable 1 h, renouvelé automatiquement grâce à un refresh token de 30 jours (changé à
 chaque renouvellement). Les tokens survivent aux redémarrages du conteneur.
 
-### 5. Première connexion EcoleDirecte (question de sécurité)
+### 5. Connexion EcoleDirecte (question de sécurité)
 
-Au démarrage, le serveur tente de se connecter avec les identifiants du `.env`. Si EcoleDirecte demande une
-vérification, demande simplement à Claude dans une conversation :
+La réponse à la question de sécurité est enregistrée dans `/data/credentials.json`. Les connexions suivantes, y
+compris après un redémarrage, se font donc sans redemander. Si EcoleDirecte redemande une vérification plus tard,
+deux options :
 
-> Connecte-toi à EcoleDirecte.
+- **Terminal** : `./deploy.sh login`. Le script arrête le serveur, affiche la question, enregistre la réponse et
+  redémarre le serveur.
+- **Depuis Claude** : demande « Connecte-toi à EcoleDirecte ». Claude appelle l'outil `login`, te montre la question
+  et les réponses possibles, puis envoie ton choix avec `submit_doubleauth` (ou `submit_totp` pour un code TOTP).
 
-Claude appelle `login`, te montre la question et les réponses possibles, puis envoie ton choix avec
-`submit_doubleauth` (ou `submit_totp` pour un code TOTP). La réponse validée est enregistrée dans
-`/data/credentials.json` : les connexions suivantes, y compris après un redémarrage, se font sans redemander.
 Pour vérifier l'état : « Quel est le statut de connexion EcoleDirecte ? » (outil `auth_status`).
 
 ### Sécurité
@@ -443,6 +467,8 @@ LOG_LEVEL=debug   # Set for verbose logging (debug|info|warn|error)
 src/
 ├── index.ts                          # stdio entrypoint
 ├── http.ts                           # HTTP entrypoint (Streamable HTTP + OAuth)
+├── login.ts                          # Interactive terminal login (security question / TOTP)
+├── cli/interactiveLogin.ts           # Prompt loop used by login.ts
 ├── bootstrap.ts                      # Shared wiring for both entrypoints
 ├── http/app.ts                       # Express app: /mcp, OAuth routes, health check
 ├── http/config.ts                    # Environment configuration (fail fast)
