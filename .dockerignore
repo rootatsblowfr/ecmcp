@@ -1,0 +1,11 @@
+.git
+.github
+node_modules
+dist
+test
+data
+.env
+.env.*
+*.md
+test-login.mjs
+vitest.config.ts

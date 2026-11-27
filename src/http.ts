@@ -5,7 +5,7 @@
  * connector in Claude.ai. See README "Déploiement sur un VPS".
  */
 
-import { createServices, restoreAuth } from "./bootstrap.js";
+import { createServices, restoreAuth, seedCredentialsFromEnv } from "./bootstrap.js";
 import { createHttpApp, MCP_PATH } from "./http/app.js";
 import { loadHttpConfig } from "./http/config.js";
 import { log } from "./ecoledirecte/logging.js";
@@ -15,6 +15,7 @@ async function main(): Promise<void> {
   log("info", "Starting EcoleDirecte MCP server (HTTP)");
 
   const services = createServices();
+  await seedCredentialsFromEnv(services.store);
   await restoreAuth(services.auth);
 
   const app = await createHttpApp(config, services);

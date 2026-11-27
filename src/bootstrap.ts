@@ -12,6 +12,7 @@ import { FileAuthStore } from "./ecoledirecte/auth/fileStore.js";
 import { EdDataService } from "./ecoledirecte/data/service.js";
 import { registerDataTools } from "./server/dataTools.js";
 import { registerTools } from "./server/tools.js";
+import type { AuthStore } from "./ecoledirecte/auth/store.js";
 import { log } from "./ecoledirecte/logging.js";
 
 export const SERVER_NAME = "ecoledirecte-mcp";
@@ -20,6 +21,7 @@ export const SERVER_VERSION = "0.1.0";
 export interface Services {
   auth: AuthService;
   data: EdDataService;
+  store: AuthStore;
 }
 
 export function createServices(env: NodeJS.ProcessEnv = process.env): Services {
@@ -32,7 +34,31 @@ export function createServices(env: NodeJS.ProcessEnv = process.env): Services {
   });
   const auth = new AuthService(http, store);
   const data = new EdDataService(http, auth);
-  return { auth, data };
+  return { auth, data, store };
+}
+
+/**
+ * Write the default credentials file from ECOLEDIRECTE_IDENTIFIANT /
+ * ECOLEDIRECTE_MOTDEPASSE so a container can be configured from its env file.
+ *
+ * The saved secure-question replay data (`fa`) is kept as long as the
+ * identifiant does not change; nothing is written when the file already holds
+ * the same identifiant and password.
+ */
+export async function seedCredentialsFromEnv(store: AuthStore, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  const identifiant = env.ECOLEDIRECTE_IDENTIFIANT?.trim();
+  const motdepasse = env.ECOLEDIRECTE_MOTDEPASSE;
+  if (!identifiant && !motdepasse) return;
+  if (!identifiant || !motdepasse) {
+    throw new Error("Set both ECOLEDIRECTE_IDENTIFIANT and ECOLEDIRECTE_MOTDEPASSE, or neither.");
+  }
+
+  const existing = await store.loadCredentials();
+  if (existing?.identifiant === identifiant && existing.motdepasse === motdepasse) return;
+
+  const keepFactors = existing?.identifiant === identifiant && existing.fa;
+  await store.saveCredentials({ identifiant, motdepasse, ...(keepFactors ? { fa: existing.fa } : {}) });
+  log("info", existing ? "EcoleDirecte credentials updated from environment" : "EcoleDirecte credentials saved from environment");
 }
 
 /** Restore a previous session or log in again with saved credentials. Never throws. */
