@@ -1,4 +1,20 @@
-# EcoleDirecte MCP Server
+<p align="center"><img src="assets/readme/header.svg" width="100%" alt="ecmcp : EcoleDirecte dans Claude, serveur MCP stdio et connecteur distant OAuth" /></p>
+
+<p align="center">
+<img src="https://img.shields.io/badge/Node.js%2020%2B-282828?style=for-the-badge&logo=nodedotjs&logoColor=b8bb26&labelColor=282828" alt="Node.js 20+" />
+<img src="https://img.shields.io/badge/TypeScript-282828?style=for-the-badge&logo=typescript&logoColor=83a598&labelColor=282828" alt="TypeScript" />
+<img src="https://img.shields.io/badge/MCP-282828?style=for-the-badge&logo=anthropic&logoColor=ebdbb2&labelColor=282828" alt="MCP" />
+<img src="https://img.shields.io/badge/OAuth%202.1-282828?style=for-the-badge&logo=auth0&logoColor=fe8019&labelColor=282828" alt="OAuth 2.1" />
+<img src="https://img.shields.io/badge/Docker-282828?style=for-the-badge&logo=docker&logoColor=83a598&labelColor=282828" alt="Docker" />
+<img src="https://img.shields.io/badge/licence-MIT-fabd2f?style=for-the-badge&labelColor=282828" alt="MIT" />
+</p>
+
+<p align="center">
+<a href="#deploy"><img src="https://img.shields.io/badge/d%C3%A9ploiement%20sur%20un%20vps-fabd2f?style=for-the-badge&labelColor=1d2021" alt="Déploiement sur un VPS (connecteur Claude.ai)" /></a>
+<a href="#features"><img src="https://img.shields.io/badge/features-b8bb26?style=for-the-badge&labelColor=1d2021" alt="Features (v0.1)" /></a>
+<a href="#quick-start"><img src="https://img.shields.io/badge/quick%20start-8ec07c?style=for-the-badge&labelColor=1d2021" alt="Quick Start" /></a>
+<a href="#mcp-tools"><img src="https://img.shields.io/badge/mcp%20tools-83a598?style=for-the-badge&labelColor=1d2021" alt="MCP Tools" /></a>
+</p>
 
 Local [Model Context Protocol](https://modelcontextprotocol.io/) server (stdio) for [EcoleDirecte](https://www.ecoledirecte.com), the French platform used by students, families, and teachers for homework, messaging, calendars, and more.
 
@@ -6,13 +22,10 @@ Local [Model Context Protocol](https://modelcontextprotocol.io/) server (stdio) 
 > Ajouts de ce dépôt : prise en charge des **comptes élève**, un **serveur distant (Streamable HTTP) protégé par OAuth**
 > utilisable comme connecteur Claude.ai, et le **déploiement Docker**.
 
-## Déploiement sur un VPS (connecteur Claude.ai)
+<a name="deploy"></a>
+<p><img src="assets/readme/title-deploy.svg" width="100%" alt="Déploiement sur un VPS (connecteur Claude.ai)" /></p>
 
-```
-Claude.ai ──HTTPS──▶ ton reverse proxy ──HTTP──▶ conteneur :3000 ──▶ api.ecoledirecte.com
-                                                    │
-                                                    └─ volume /data : credentials.json, session.json, oauth.json
-```
+<p align="center"><img src="assets/readme/architecture.svg" width="100%" alt="Claude.ai, HTTPS, reverse proxy, HTTP, conteneur :3000, api.ecoledirecte.com ; volume /data : credentials.json, session.json, oauth.json" /></p>
 
 ### 1. Prérequis
 
@@ -141,7 +154,8 @@ docker run --rm -v ecoledirecte-mcp_ecoledirecte-data:/data -v "$PWD":/backup al
 
 Sans Docker : `npm ci && npm run build && npm run start:http` avec les mêmes variables.
 
-## Features (v0.1)
+<a name="features"></a>
+<p><img src="assets/readme/title-features.svg" width="100%" alt="Features (v0.1)" /></p>
 
 - **Direct login**: authenticates via the EcoleDirecte private API with the GTK bootstrap + credential POST flow.
 - **TOTP 2FA**: handles the two-factor continuation when the account requires it.
@@ -188,7 +202,8 @@ Sans Docker : `npm ci && npm run build && npm run start:http` avec les mêmes va
 - **Credential & session persistence**: saves auth material locally under `~/.ecoledirecte/` with strict file permissions (0600/0700). The credentials file path can be customized via `ECOLEDIRECTE_CREDENTIALS_FILE`.
 - **Structured logging**: all sensitive data (passwords, tokens, cookies) is automatically redacted from log output.
 
-## Quick Start
+<a name="quick-start"></a>
+<p><img src="assets/readme/title-quick-start.svg" width="100%" alt="Quick Start" /></p>
 
 ```bash
 npm install
@@ -285,7 +300,8 @@ chmod 600 ~/.ecoledirecte/profiles/teacher/credentials.json
 
 When no profile is specified, tools use the legacy default paths (`~/.ecoledirecte/credentials.json` and `session.json`).
 
-## MCP Tools
+<a name="mcp-tools"></a>
+<p><img src="assets/readme/title-mcp-tools.svg" width="100%" alt="MCP Tools" /></p>
 
 | Tool | Description |
 |------|-------------|
@@ -338,7 +354,8 @@ Student-scoped tools accept an optional `students` array of `{studentId, account
 
 Teacher tools use the `apip.ecoledirecte.com` host observed in live browser traffic, rather than the standard `api.ecoledirecte.com` used by family/student routes.
 
-## Browser Session Export Format
+<a name="session-export"></a>
+<p><img src="assets/readme/title-session-export.svg" width="100%" alt="Browser Session Export Format" /></p>
 
 To import an existing browser session, create a JSON file with this structure:
 
@@ -378,7 +395,8 @@ To import an existing browser session, create a JSON file with this structure:
 
 For multi-family accounts, prefer a browser-style export that preserves each account's `idLogin` and `current` fields so the server can reproduce the live `renewtoken.awp` account switch. Then use the `import_session` tool with the file path.
 
-## Auth Flow (Reverse-Engineered)
+<a name="auth-flow"></a>
+<p><img src="assets/readme/title-auth-flow.svg" width="100%" alt="Auth Flow (Reverse-Engineered)" /></p>
 
 1. **Bootstrap GET** → `https://api.ecoledirecte.com/v3/login.awp?gtk=1&v=4.96.3`
    - Obtains GTK cookie and header values needed for authentication.
@@ -405,7 +423,8 @@ For multi-family accounts, prefer a browser-style export that preserves each acc
   - When a request targets another family account, the browser renews the session with `POST /v3/renewtoken.awp?verbe=post&v=4.96.3` and `data={"idUser":<account.idLogin>,"uuid":""}`.
   - The response rotates `X-Token`, `2FA-Token`, and cookies, and the server persists that updated authenticated context before retrying the data route.
 
-## Data Routes (Reverse-Engineered)
+<a name="data-routes"></a>
+<p><img src="assets/readme/title-data-routes.svg" width="100%" alt="Data Routes (Reverse-Engineered)" /></p>
 
 - **Family messages** → `POST /v3/familles/{familyId}/messages.awp?force=false&typeRecuperation=received&idClasseur=0&orderBy=date&order=desc&query=&onlyRead=&page=0&itemsPerPage=100&getAll=0&verbe=get&v=4.96.3`
 - **Family message detail** → `POST /v3/familles/{familyId}/messages/{messageId}.awp?verbe=get&mode=destinataire&v=4.96.3` with `data={"anneeMessages":"2025-2026"}`; this mirrors opening the message in the UI and can mark it as read
@@ -444,7 +463,8 @@ For multi-family accounts, prefer a browser-style export that preserves each acc
 - **Teacher council predefined appreciations** → `POST /v3/Prof%20Principal/{teacherId}/{typeEntity}/{entityId}/appreciationsPredefinies.awp?verbe=get&v=4.96.3` and `POST /v3/Enseignant/{teacherId}/{typeEntity}/{entityId}/appreciationsPredefinies.awp?verbe=get&v=4.96.3`
 - Except for the student profile route above, all data routes use the standard `data={}` form body and require the authenticated `X-Token` and `2FA-Token` headers.
 
-## Explicitly Out of Scope (v1)
+<a name="out-of-scope"></a>
+<p><img src="assets/readme/title-out-of-scope.svg" width="100%" alt="Explicitly Out of Scope (v1)" /></p>
 
 - SSO / OAuth / EduConnect federated login
 - QR code or access-token login
@@ -452,7 +472,8 @@ For multi-family accounts, prefer a browser-style export that preserves each acc
 - Password reset / update flows
 - Direct browser profile reading
 
-## Development
+<a name="development"></a>
+<p><img src="assets/readme/title-development.svg" width="100%" alt="Development" /></p>
 
 ```bash
 npm test          # Run tests
@@ -461,7 +482,8 @@ npm run dev       # Watch mode compilation
 LOG_LEVEL=debug   # Set for verbose logging (debug|info|warn|error)
 ```
 
-## Project Structure
+<a name="structure"></a>
+<p><img src="assets/readme/title-structure.svg" width="100%" alt="Project Structure" /></p>
 
 ```
 src/
@@ -511,6 +533,7 @@ src/
         └── client.ts                 # Cookie-aware HTTP client
 ```
 
-## License
+<a name="license"></a>
+<p><img src="assets/readme/title-license.svg" width="100%" alt="License" /></p>
 
 MIT

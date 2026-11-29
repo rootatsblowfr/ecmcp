@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="60" viewBox="0 0 1000 60">
+<style>text{font-family:'JetBrains Mono','Fira Code',Consolas,'DejaVu Sans Mono',monospace;white-space:pre}</style>
+
+<rect width="1000" height="60" fill="#1d2021"/>
+<rect x="0" y="0" width="10" height="60" fill="#fabd2f"/>
+<rect x="1" y="1" width="998" height="58" fill="none" stroke="#3c3836" stroke-width="2"/>
+<text x="34" y="38" font-size="22" font-weight="800" fill="#fabd2f">Déploiement sur un VPS (connecteur Claude.ai)</text>
+<text x="970" y="37" font-size="14" text-anchor="end" fill="#928374">$ ./deploy.sh</text>
+</svg>
