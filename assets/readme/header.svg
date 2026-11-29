@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="230" viewBox="0 0 1000 230">
+<style>text{font-family:'JetBrains Mono','Fira Code',Consolas,'DejaVu Sans Mono',monospace;white-space:pre}</style>
+
+<style>.cur{animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}</style>
+<rect width="1000" height="230" fill="#1d2021"/>
+<rect x="0" y="0" width="1000" height="6" fill="#fabd2f"/>
+<rect x="1" y="1" width="998" height="228" fill="none" stroke="#3c3836" stroke-width="2"/>
+<rect x="0" y="6" width="1000" height="34" fill="#282828"/>
+<rect x="18" y="17" width="12" height="12" fill="#fb4934"/><rect x="38" y="17" width="12" height="12" fill="#fabd2f"/><rect x="58" y="17" width="12" height="12" fill="#b8bb26"/>
+<text x="982" y="28" font-size="13" text-anchor="end" fill="#928374">ecmcp / serveur MCP</text>
+<text x="60" y="122" font-size="64" font-weight="800" fill="#fb4934">ecmcp</text>
+<text x="56" y="118" font-size="64" font-weight="800" fill="#fabd2f">ecmcp</text>
+<rect x="320" y="76" width="5" height="58" fill="#504945"/>
+<text x="350" y="100" font-size="21" fill="#ebdbb2">EcoleDirecte dans Claude</text>
+<text x="350" y="128" font-size="16" fill="#a89984">serveur MCP stdio + connecteur distant OAuth</text>
+<text x="60" y="190" font-size="15" fill="#8ec07c">root@ecmcp<tspan fill="#ebdbb2">:</tspan><tspan fill="#83a598">~</tspan><tspan fill="#ebdbb2">$ ./deploy.sh</tspan><tspan fill="#fe8019"> --docker --oauth</tspan><tspan class="cur" fill="#fabd2f"> █</tspan></text>
+</svg>

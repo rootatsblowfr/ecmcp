@@ -1,18 +1,31 @@
-# EcoleDirecte MCP Server
+<p align="center"><img src="assets/readme/header.svg" width="100%" alt="ecmcp : EcoleDirecte dans Claude, serveur MCP stdio et connecteur distant OAuth" /></p>
 
-Local [Model Context Protocol](https://modelcontextprotocol.io/) server (stdio) for [EcoleDirecte](https://www.ecoledirecte.com) — the French platform used by students, families, and teachers for homework, messaging, calendars, and more.
+<p align="center">
+<img src="https://img.shields.io/badge/Node.js%2020%2B-282828?style=for-the-badge&logo=nodedotjs&logoColor=b8bb26&labelColor=282828" alt="Node.js 20+" />
+<img src="https://img.shields.io/badge/TypeScript-282828?style=for-the-badge&logo=typescript&logoColor=83a598&labelColor=282828" alt="TypeScript" />
+<img src="https://img.shields.io/badge/MCP-282828?style=for-the-badge&logo=anthropic&logoColor=ebdbb2&labelColor=282828" alt="MCP" />
+<img src="https://img.shields.io/badge/OAuth%202.1-282828?style=for-the-badge&logo=auth0&logoColor=fe8019&labelColor=282828" alt="OAuth 2.1" />
+<img src="https://img.shields.io/badge/Docker-282828?style=for-the-badge&logo=docker&logoColor=83a598&labelColor=282828" alt="Docker" />
+<img src="https://img.shields.io/badge/licence-MIT-fabd2f?style=for-the-badge&labelColor=282828" alt="MIT" />
+</p>
+
+<p align="center">
+<a href="#deploy"><img src="https://img.shields.io/badge/d%C3%A9ploiement%20sur%20un%20vps-fabd2f?style=for-the-badge&labelColor=1d2021" alt="Déploiement sur un VPS (connecteur Claude.ai)" /></a>
+<a href="#features"><img src="https://img.shields.io/badge/features-b8bb26?style=for-the-badge&labelColor=1d2021" alt="Features (v0.1)" /></a>
+<a href="#quick-start"><img src="https://img.shields.io/badge/quick%20start-8ec07c?style=for-the-badge&labelColor=1d2021" alt="Quick Start" /></a>
+<a href="#mcp-tools"><img src="https://img.shields.io/badge/mcp%20tools-83a598?style=for-the-badge&labelColor=1d2021" alt="MCP Tools" /></a>
+</p>
+
+Local [Model Context Protocol](https://modelcontextprotocol.io/) server (stdio) for [EcoleDirecte](https://www.ecoledirecte.com), the French platform used by students, families, and teachers for homework, messaging, calendars, and more.
 
 > Basé sur [jeromeboivin/EcoleDirecteMCP](https://github.com/jeromeboivin/EcoleDirecteMCP) (MIT, commit `d7b5265`).
 > Ajouts de ce dépôt : prise en charge des **comptes élève**, un **serveur distant (Streamable HTTP) protégé par OAuth**
 > utilisable comme connecteur Claude.ai, et le **déploiement Docker**.
 
-## Déploiement sur un VPS (connecteur Claude.ai)
+<a name="deploy"></a>
+<p><img src="assets/readme/title-deploy.svg" width="100%" alt="Déploiement sur un VPS (connecteur Claude.ai)" /></p>
 
-```
-Claude.ai ──HTTPS──▶ ton reverse proxy ──HTTP──▶ conteneur :3000 ──▶ api.ecoledirecte.com
-                                                    │
-                                                    └─ volume /data : credentials.json, session.json, oauth.json
-```
+<p align="center"><img src="assets/readme/architecture.svg" width="100%" alt="Claude.ai, HTTPS, reverse proxy, HTTP, conteneur :3000, api.ecoledirecte.com ; volume /data : credentials.json, session.json, oauth.json" /></p>
 
 ### 1. Prérequis
 
@@ -129,9 +142,9 @@ docker run --rm -v ecoledirecte-mcp_ecoledirecte-data:/data -v "$PWD":/backup al
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `PUBLIC_URL` | — (obligatoire) | Origine HTTPS publique, sans chemin |
-| `ADMIN_PASSWORD` | — (obligatoire, ≥ 12 car.) | Mot de passe de la page d'autorisation OAuth |
-| `ECOLEDIRECTE_IDENTIFIANT` / `ECOLEDIRECTE_MOTDEPASSE` | — | Écrits dans `/data/credentials.json` au démarrage |
+| `PUBLIC_URL` | aucune (obligatoire) | Origine HTTPS publique, sans chemin |
+| `ADMIN_PASSWORD` | aucune (obligatoire, ≥ 12 car.) | Mot de passe de la page d'autorisation OAuth |
+| `ECOLEDIRECTE_IDENTIFIANT` / `ECOLEDIRECTE_MOTDEPASSE` | aucune | Écrits dans `/data/credentials.json` au démarrage |
 | `ALLOWED_HOSTS` | hôte de `PUBLIC_URL` | Valeurs de `Host` acceptées (séparées par des virgules) |
 | `OAUTH_ALLOWED_REDIRECT_HOSTS` | `claude.ai,claude.com` | Domaines de redirection OAuth autorisés |
 | `TRUST_PROXY` | `1` | Nombre de proxies de confiance devant le conteneur (réglage Express `trust proxy`) |
@@ -141,54 +154,56 @@ docker run --rm -v ecoledirecte-mcp_ecoledirecte-data:/data -v "$PWD":/backup al
 
 Sans Docker : `npm ci && npm run build && npm run start:http` avec les mêmes variables.
 
-## Features (v0.1)
+<a name="features"></a>
+<p><img src="assets/readme/title-features.svg" width="100%" alt="Features (v0.1)" /></p>
 
-- **Direct login** — authenticates via the EcoleDirecte private API with the GTK bootstrap + credential POST flow.
-- **TOTP 2FA** — handles the two-factor continuation when the account requires it.
-- **Secure identity question** — handles the non-TOTP double-auth flow that asks the user to answer a verification question, then replays the login with the returned challenge proof.
-- **Session import** — import an existing session from a browser-export JSON file, validated against the live API.
-- **Session validation** — imported and restored sessions are probed through `rdt/sondages.awp` before being treated as authenticated; stale sessions are automatically cleared and fall back to saved credentials when available.
-- **Named auth profiles** — manage separate credential sets (e.g. `parent` and `teacher`) under `~/.ecoledirecte/profiles/<name>/`. All auth tools accept an optional `profile` parameter to switch contexts.
-- **Multi-family context switching** — when a session includes browser account metadata, data tools automatically renew the live token context with `renewtoken.awp` before requesting another family account.
-- **Family messagerie** — lists family-level messages through the authenticated `familles/{id}/messages.awp` route.
-- **Family message detail** — opens a selected family message read-only, decodes its content, and mirrors the web UI behavior that may mark it as read.
-- **Student messagerie** — lists student-level messages through the authenticated `eleves/{id}/messages.awp` route.
-- **Student notes** — returns period summaries and grade rows through the authenticated `eleves/{id}/notes.awp` route.
-- **Student accounts** — a student login (`typeCompte` `E`) is exposed as its own student, so every student tool works with it.
-- **Student profile** — returns student identity and class metadata through the authenticated `eleves/{id}.awp` route.
-- **Cahier de textes** — returns homework grouped by day through the authenticated `Eleves/{id}/cahierdetexte.awp` route.
-- **Cahier de textes detail** — returns decoded homework content, lesson content, and typed attachment metadata for a selected day through the authenticated `Eleves/{id}/cahierdetexte/{date}.awp` route.
-- **Cahier de textes attachment download** — downloads a selected homework or lesson attachment when the day-detail payload exposes either a direct file URL or telechargement-backed file identifiers.
-- **Vie scolaire** — returns absences, dispenses, sanctions, and settings through the authenticated `eleves/{id}/viescolaire.awp` route.
-- **Carnet de correspondance** — lists correspondence entries and follow-ups through the authenticated `eleves/{id}/eleveCarnetCorrespondance.awp` route.
-- **Sessions RDV** — returns appointment sessions plus invitee metadata through the authenticated `E/{id}/sessionsRdv.awp` route.
-- **Vie de la classe** — returns class-scoped data through the authenticated `Classes/{classId}/viedelaclasse.awp` route.
-- **Emploi du temps** — returns timetable events grouped by day through the authenticated `E/{id}/emploidutemps.awp` route.
-- **Family documents** — returns family-level documents grouped by category (factures, notes, vie scolaire, administratifs, inscriptions, entreprises) through the authenticated `familledocuments.awp` route.
-- **Family invoices** — lists family-level invoices and signature documents through the authenticated `factures.awp` route.
-- **Teacher messagerie** — lists teacher-level messages through the authenticated `enseignants/{id}/messages.awp` route.
-- **Teacher message detail** — opens a selected teacher message read-only, decodes its HTML content, and mirrors the teacher UI behavior that may mark it as read.
-- **Teacher emploi du temps** — returns teacher timetable events for a date range through the authenticated `P/{id}/emploidutemps.awp` route.
-- **Teacher classes** — lists classes assigned to the teacher from account metadata.
-- **Teacher class students** — returns the roster of students in a specific class through the authenticated `classes/{classId}/eleves.awp` route.
-- **Teacher class carnet de correspondance** — returns the class-scoped carnet overview used by the teacher UI, including roster, correspondence entries, sanction or incident requests, and follow-up categories.
-- **Teacher student carnet de correspondance** — returns the student modal data preloaded by the teacher carnet screen: profile, correspondence history, school-life data, and RDV sessions.
-- **Teacher attendance targets** — lists teacher attendance classes, groups, and suggested time slots by combining account metadata with the attendance grid exposed by `niveauxListe.awp`.
-- **Teacher attendance roster** — returns the attendance roster for a selected class or group and time window through the authenticated `classes/{entityId}/eleves.awp` or `groupes/{entityId}/eleves.awp` route, including per-student stage, dispense, prior-absence, and device flags.
-- **Teacher cahier de textes** — returns teacher session slots for a date range through the authenticated `cahierdetexte/loadslots/{dateDebut}/{dateFin}.awp` route, including inline homework and lesson-content details.
-- **Teacher rooms** — lists available rooms through the authenticated `salles.awp` route.
-- **Teacher note settings** — returns grading configuration through the authenticated `enseignants/{id}/parametrages.awp` route.
-- **Teacher gradebook catalog** — returns the full gradebook navigation model (establishments, classes, groups, periods, subjects, council dates, attendance grid) through the authenticated `niveauxListe.awp` route.
-- **Teacher gradebook notes** — returns the populated grade grid for a selected class or group, period, and subject through the authenticated `enseignants/{id}/{typeEntity}/{entityId}/periodes/{periodCode}/matieres/{subjectCodeOrId}/notes.awp` route.
-- **Teacher gradebook appreciations** — returns per-student appreciation content plus predefined appreciation templates for a selected class or group and subject through the authenticated `enseignants/{id}/{typeEntity}/{entityId}/periodes/ALL/matieres/{subjectCodeOrId}/appreciations.awp` and `Enseignant/{id}/{typeEntity}/{entityId}/appreciationsPredefinies.awp` routes.
-- **Teacher LSL / Parcoursup classes** — lists the classes, students, subject catalogs, and shared notation or appreciation catalogs returned by the teacher `LSL` screen.
-- **Teacher LSL / Parcoursup student detail** — returns a scoped student detail with exam opinions, engagements, subject appreciations, and competency evaluations from the teacher `LSL` payload.
-- **Teacher council targets** — lists the principal-professor classes and available council periods exposed by `ConseilDeClasse`, derived from the authenticated `niveauxListe.awp` route.
-- **Teacher council detail** — returns council student rows, mention options, class appreciation settings, and both principal-professor and teacher predefined appreciation templates through the authenticated `enseignants/{id}/{typeEntity}/{entityId}/periodes/{periodCode}/conseilDeClasse.awp`, `Prof Principal/{id}/{typeEntity}/{entityId}/appreciationsPredefinies.awp`, and `Enseignant/{id}/{typeEntity}/{entityId}/appreciationsPredefinies.awp` routes.
-- **Credential & session persistence** — saves auth material locally under `~/.ecoledirecte/` with strict file permissions (0600/0700). The credentials file path can be customized via `ECOLEDIRECTE_CREDENTIALS_FILE`.
-- **Structured logging** — all sensitive data (passwords, tokens, cookies) is automatically redacted from log output.
+- **Direct login**: authenticates via the EcoleDirecte private API with the GTK bootstrap + credential POST flow.
+- **TOTP 2FA**: handles the two-factor continuation when the account requires it.
+- **Secure identity question**: handles the non-TOTP double-auth flow that asks the user to answer a verification question, then replays the login with the returned challenge proof.
+- **Session import**: import an existing session from a browser-export JSON file, validated against the live API.
+- **Session validation**: imported and restored sessions are probed through `rdt/sondages.awp` before being treated as authenticated; stale sessions are automatically cleared and fall back to saved credentials when available.
+- **Named auth profiles**: manage separate credential sets (e.g. `parent` and `teacher`) under `~/.ecoledirecte/profiles/<name>/`. All auth tools accept an optional `profile` parameter to switch contexts.
+- **Multi-family context switching**: when a session includes browser account metadata, data tools automatically renew the live token context with `renewtoken.awp` before requesting another family account.
+- **Family messagerie**: lists family-level messages through the authenticated `familles/{id}/messages.awp` route.
+- **Family message detail**: opens a selected family message read-only, decodes its content, and mirrors the web UI behavior that may mark it as read.
+- **Student messagerie**: lists student-level messages through the authenticated `eleves/{id}/messages.awp` route.
+- **Student notes**: returns period summaries and grade rows through the authenticated `eleves/{id}/notes.awp` route.
+- **Student accounts**: a student login (`typeCompte` `E`) is exposed as its own student, so every student tool works with it.
+- **Student profile**: returns student identity and class metadata through the authenticated `eleves/{id}.awp` route.
+- **Cahier de textes**: returns homework grouped by day through the authenticated `Eleves/{id}/cahierdetexte.awp` route.
+- **Cahier de textes detail**: returns decoded homework content, lesson content, and typed attachment metadata for a selected day through the authenticated `Eleves/{id}/cahierdetexte/{date}.awp` route.
+- **Cahier de textes attachment download**: downloads a selected homework or lesson attachment when the day-detail payload exposes either a direct file URL or telechargement-backed file identifiers.
+- **Vie scolaire**: returns absences, dispenses, sanctions, and settings through the authenticated `eleves/{id}/viescolaire.awp` route.
+- **Carnet de correspondance**: lists correspondence entries and follow-ups through the authenticated `eleves/{id}/eleveCarnetCorrespondance.awp` route.
+- **Sessions RDV**: returns appointment sessions plus invitee metadata through the authenticated `E/{id}/sessionsRdv.awp` route.
+- **Vie de la classe**: returns class-scoped data through the authenticated `Classes/{classId}/viedelaclasse.awp` route.
+- **Emploi du temps**: returns timetable events grouped by day through the authenticated `E/{id}/emploidutemps.awp` route.
+- **Family documents**: returns family-level documents grouped by category (factures, notes, vie scolaire, administratifs, inscriptions, entreprises) through the authenticated `familledocuments.awp` route.
+- **Family invoices**: lists family-level invoices and signature documents through the authenticated `factures.awp` route.
+- **Teacher messagerie**: lists teacher-level messages through the authenticated `enseignants/{id}/messages.awp` route.
+- **Teacher message detail**: opens a selected teacher message read-only, decodes its HTML content, and mirrors the teacher UI behavior that may mark it as read.
+- **Teacher emploi du temps**: returns teacher timetable events for a date range through the authenticated `P/{id}/emploidutemps.awp` route.
+- **Teacher classes**: lists classes assigned to the teacher from account metadata.
+- **Teacher class students**: returns the roster of students in a specific class through the authenticated `classes/{classId}/eleves.awp` route.
+- **Teacher class carnet de correspondance**: returns the class-scoped carnet overview used by the teacher UI, including roster, correspondence entries, sanction or incident requests, and follow-up categories.
+- **Teacher student carnet de correspondance**: returns the student modal data preloaded by the teacher carnet screen: profile, correspondence history, school-life data, and RDV sessions.
+- **Teacher attendance targets**: lists teacher attendance classes, groups, and suggested time slots by combining account metadata with the attendance grid exposed by `niveauxListe.awp`.
+- **Teacher attendance roster**: returns the attendance roster for a selected class or group and time window through the authenticated `classes/{entityId}/eleves.awp` or `groupes/{entityId}/eleves.awp` route, including per-student stage, dispense, prior-absence, and device flags.
+- **Teacher cahier de textes**: returns teacher session slots for a date range through the authenticated `cahierdetexte/loadslots/{dateDebut}/{dateFin}.awp` route, including inline homework and lesson-content details.
+- **Teacher rooms**: lists available rooms through the authenticated `salles.awp` route.
+- **Teacher note settings**: returns grading configuration through the authenticated `enseignants/{id}/parametrages.awp` route.
+- **Teacher gradebook catalog**: returns the full gradebook navigation model (establishments, classes, groups, periods, subjects, council dates, attendance grid) through the authenticated `niveauxListe.awp` route.
+- **Teacher gradebook notes**: returns the populated grade grid for a selected class or group, period, and subject through the authenticated `enseignants/{id}/{typeEntity}/{entityId}/periodes/{periodCode}/matieres/{subjectCodeOrId}/notes.awp` route.
+- **Teacher gradebook appreciations**: returns per-student appreciation content plus predefined appreciation templates for a selected class or group and subject through the authenticated `enseignants/{id}/{typeEntity}/{entityId}/periodes/ALL/matieres/{subjectCodeOrId}/appreciations.awp` and `Enseignant/{id}/{typeEntity}/{entityId}/appreciationsPredefinies.awp` routes.
+- **Teacher LSL / Parcoursup classes**: lists the classes, students, subject catalogs, and shared notation or appreciation catalogs returned by the teacher `LSL` screen.
+- **Teacher LSL / Parcoursup student detail**: returns a scoped student detail with exam opinions, engagements, subject appreciations, and competency evaluations from the teacher `LSL` payload.
+- **Teacher council targets**: lists the principal-professor classes and available council periods exposed by `ConseilDeClasse`, derived from the authenticated `niveauxListe.awp` route.
+- **Teacher council detail**: returns council student rows, mention options, class appreciation settings, and both principal-professor and teacher predefined appreciation templates through the authenticated `enseignants/{id}/{typeEntity}/{entityId}/periodes/{periodCode}/conseilDeClasse.awp`, `Prof Principal/{id}/{typeEntity}/{entityId}/appreciationsPredefinies.awp`, and `Enseignant/{id}/{typeEntity}/{entityId}/appreciationsPredefinies.awp` routes.
+- **Credential & session persistence**: saves auth material locally under `~/.ecoledirecte/` with strict file permissions (0600/0700). The credentials file path can be customized via `ECOLEDIRECTE_CREDENTIALS_FILE`.
+- **Structured logging**: all sensitive data (passwords, tokens, cookies) is automatically redacted from log output.
 
-## Quick Start
+<a name="quick-start"></a>
+<p><img src="assets/readme/title-quick-start.svg" width="100%" alt="Quick Start" /></p>
 
 ```bash
 npm install
@@ -285,7 +300,8 @@ chmod 600 ~/.ecoledirecte/profiles/teacher/credentials.json
 
 When no profile is specified, tools use the legacy default paths (`~/.ecoledirecte/credentials.json` and `session.json`).
 
-## MCP Tools
+<a name="mcp-tools"></a>
+<p><img src="assets/readme/title-mcp-tools.svg" width="100%" alt="MCP Tools" /></p>
 
 | Tool | Description |
 |------|-------------|
@@ -338,7 +354,8 @@ Student-scoped tools accept an optional `students` array of `{studentId, account
 
 Teacher tools use the `apip.ecoledirecte.com` host observed in live browser traffic, rather than the standard `api.ecoledirecte.com` used by family/student routes.
 
-## Browser Session Export Format
+<a name="session-export"></a>
+<p><img src="assets/readme/title-session-export.svg" width="100%" alt="Browser Session Export Format" /></p>
 
 To import an existing browser session, create a JSON file with this structure:
 
@@ -378,7 +395,8 @@ To import an existing browser session, create a JSON file with this structure:
 
 For multi-family accounts, prefer a browser-style export that preserves each account's `idLogin` and `current` fields so the server can reproduce the live `renewtoken.awp` account switch. Then use the `import_session` tool with the file path.
 
-## Auth Flow (Reverse-Engineered)
+<a name="auth-flow"></a>
+<p><img src="assets/readme/title-auth-flow.svg" width="100%" alt="Auth Flow (Reverse-Engineered)" /></p>
 
 1. **Bootstrap GET** → `https://api.ecoledirecte.com/v3/login.awp?gtk=1&v=4.96.3`
    - Obtains GTK cookie and header values needed for authentication.
@@ -405,7 +423,8 @@ For multi-family accounts, prefer a browser-style export that preserves each acc
   - When a request targets another family account, the browser renews the session with `POST /v3/renewtoken.awp?verbe=post&v=4.96.3` and `data={"idUser":<account.idLogin>,"uuid":""}`.
   - The response rotates `X-Token`, `2FA-Token`, and cookies, and the server persists that updated authenticated context before retrying the data route.
 
-## Data Routes (Reverse-Engineered)
+<a name="data-routes"></a>
+<p><img src="assets/readme/title-data-routes.svg" width="100%" alt="Data Routes (Reverse-Engineered)" /></p>
 
 - **Family messages** → `POST /v3/familles/{familyId}/messages.awp?force=false&typeRecuperation=received&idClasseur=0&orderBy=date&order=desc&query=&onlyRead=&page=0&itemsPerPage=100&getAll=0&verbe=get&v=4.96.3`
 - **Family message detail** → `POST /v3/familles/{familyId}/messages/{messageId}.awp?verbe=get&mode=destinataire&v=4.96.3` with `data={"anneeMessages":"2025-2026"}`; this mirrors opening the message in the UI and can mark it as read
@@ -444,7 +463,8 @@ For multi-family accounts, prefer a browser-style export that preserves each acc
 - **Teacher council predefined appreciations** → `POST /v3/Prof%20Principal/{teacherId}/{typeEntity}/{entityId}/appreciationsPredefinies.awp?verbe=get&v=4.96.3` and `POST /v3/Enseignant/{teacherId}/{typeEntity}/{entityId}/appreciationsPredefinies.awp?verbe=get&v=4.96.3`
 - Except for the student profile route above, all data routes use the standard `data={}` form body and require the authenticated `X-Token` and `2FA-Token` headers.
 
-## Explicitly Out of Scope (v1)
+<a name="out-of-scope"></a>
+<p><img src="assets/readme/title-out-of-scope.svg" width="100%" alt="Explicitly Out of Scope (v1)" /></p>
 
 - SSO / OAuth / EduConnect federated login
 - QR code or access-token login
@@ -452,7 +472,8 @@ For multi-family accounts, prefer a browser-style export that preserves each acc
 - Password reset / update flows
 - Direct browser profile reading
 
-## Development
+<a name="development"></a>
+<p><img src="assets/readme/title-development.svg" width="100%" alt="Development" /></p>
 
 ```bash
 npm test          # Run tests
@@ -461,7 +482,8 @@ npm run dev       # Watch mode compilation
 LOG_LEVEL=debug   # Set for verbose logging (debug|info|warn|error)
 ```
 
-## Project Structure
+<a name="structure"></a>
+<p><img src="assets/readme/title-structure.svg" width="100%" alt="Project Structure" /></p>
 
 ```
 src/
@@ -511,6 +533,7 @@ src/
         └── client.ts                 # Cookie-aware HTTP client
 ```
 
-## License
+<a name="license"></a>
+<p><img src="assets/readme/title-license.svg" width="100%" alt="License" /></p>
 
 MIT
