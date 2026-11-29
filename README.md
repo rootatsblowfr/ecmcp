@@ -6,7 +6,7 @@
 <img src="https://img.shields.io/badge/MCP-282828?style=for-the-badge&logo=anthropic&logoColor=ebdbb2&labelColor=282828" alt="MCP" />
 <img src="https://img.shields.io/badge/OAuth%202.1-282828?style=for-the-badge&logo=auth0&logoColor=fe8019&labelColor=282828" alt="OAuth 2.1" />
 <img src="https://img.shields.io/badge/Docker-282828?style=for-the-badge&logo=docker&logoColor=83a598&labelColor=282828" alt="Docker" />
-<img src="https://img.shields.io/badge/licence-MIT-fabd2f?style=for-the-badge&labelColor=282828" alt="MIT" />
+<img src="https://img.shields.io/badge/licence-AGPL--3.0-fabd2f?style=for-the-badge&labelColor=282828" alt="AGPL-3.0" />
 </p>
 
 <p align="center">
@@ -536,4 +536,11 @@ src/
 <a name="license"></a>
 <p><img src="assets/readme/title-license.svg" width="100%" alt="License" /></p>
 
-MIT
+**[AGPL-3.0-or-later](LICENSE)**, avec une condition d'attribution (voir [NOTICE](NOTICE)).
+
+- Tout projet qui reprend ce code, même en partie, doit être publié sous la même licence, avec son code source.
+- Ça vaut aussi pour un service en ligne : une version modifiée qui tourne sur un serveur doit donner accès à son code.
+- Toute copie doit garder visible, dans son README, la mention :
+  `Basé sur ecmcp par SBlow : https://github.com/rootatsblowfr/ecmcp`
+
+Les parties reprises de [jeromeboivin/EcoleDirecteMCP](https://github.com/jeromeboivin/EcoleDirecteMCP) restent aussi disponibles sous leur licence MIT d'origine (texte dans [NOTICE](NOTICE)).
