@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "lint": "tsc --noEmit",
     "start:http": "node dist/http.js",
-    "login": "node dist/login.js"
+    "login": "node dist/login.js",
+    "revoke": "node dist/revoke.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

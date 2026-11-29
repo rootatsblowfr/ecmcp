@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { EdDataService } from "../../src/ecoledirecte/data/service.js";
+import { EdDataService, MAX_DOWNLOAD_BYTES } from "../../src/ecoledirecte/data/service.js";
 import type { AuthState } from "../../src/ecoledirecte/auth/types.js";
 import type { EdHttpClient } from "../../src/ecoledirecte/http/client.js";
 import { ApiCode, type RawApiResponse } from "../../src/ecoledirecte/api/normalize.js";
@@ -729,6 +729,48 @@ describe("EdDataService", () => {
       "https://doc1.ecoledirecte.com/lexique.pdf",
       { includeGtk: false },
     );
+  });
+
+  it("refuses to follow an attachment URL outside ecoledirecte.com", async () => {
+    const outside = JSON.parse(
+      JSON.stringify(cahierDeTextesDayWithAttachmentsBody).replace(
+        "https://doc1.ecoledirecte.com/lexique.pdf",
+        "https://attacker.example/steal",
+      ),
+    ) as RawApiResponse;
+    const http = makeHttp([outside], [makeDownloadResponse("PDF")]);
+    const service = new EdDataService(http, makeAuth(authenticatedState) as any);
+
+    const result = await service.downloadStudentCahierDeTextesAttachment({
+      studentId: 1154,
+      date: "2026-03-12",
+      homeworkId: 4579,
+      attachmentKind: "homework-document",
+      attachmentIndex: 0,
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain("outside ecoledirecte.com");
+    expect(http.get).not.toHaveBeenCalled();
+  });
+
+  it("refuses an attachment larger than the download limit", async () => {
+    const http = makeHttp(
+      [cahierDeTextesDayWithAttachmentsBody],
+      [makeDownloadResponse("PDF", { headers: { "content-length": String(MAX_DOWNLOAD_BYTES + 1) } })],
+    );
+    const service = new EdDataService(http, makeAuth(authenticatedState) as any);
+
+    const result = await service.downloadStudentCahierDeTextesAttachment({
+      studentId: 1154,
+      date: "2026-03-12",
+      homeworkId: 4579,
+      attachmentKind: "homework-document",
+      attachmentIndex: 0,
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain("larger than");
   });
 
   it("downloads a selected cahier de textes attachment through telechargement when only file identifiers are available", async () => {

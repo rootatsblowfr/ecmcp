@@ -13,6 +13,7 @@ import { mkdir, readFile, writeFile, rm, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import type { AuthStore } from "./store.js";
+import { assertValidProfileName, PROFILE_NAME_PATTERN } from "./types.js";
 import type { ProfileName, StoredCredentials, StoredProfileIndex, StoredSession } from "./types.js";
 
 const CREDS_FILE = "credentials.json";
@@ -35,6 +36,7 @@ export class FileAuthStore implements AuthStore {
   }
 
   private profileDir(profile: ProfileName): string {
+    assertValidProfileName(profile);
     return join(this.dir, PROFILES_DIR, profile);
   }
 
@@ -134,7 +136,7 @@ export class FileAuthStore implements AuthStore {
     try {
       const entries = await readdir(this.path(PROFILES_DIR), { withFileTypes: true });
       for (const entry of entries) {
-        if (entry.isDirectory()) profiles.push(entry.name);
+        if (entry.isDirectory() && PROFILE_NAME_PATTERN.test(entry.name)) profiles.push(entry.name);
       }
     } catch {
       // no profiles dir yet

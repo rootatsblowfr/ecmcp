@@ -3,6 +3,7 @@
 #
 #   ./deploy.sh              configure (.env), construit, connecte EcoleDirecte, démarre
 #   ./deploy.sh login        refait seulement la connexion EcoleDirecte (question de sécurité)
+#   ./deploy.sh revoke       coupe l'accès de tous les connecteurs Claude (à réautoriser ensuite)
 #   ./deploy.sh --no-build   comme sans option, mais sans reconstruire l'image
 #   ./deploy.sh --help
 set -euo pipefail
@@ -17,7 +18,7 @@ info() { printf '\033[36m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[33m!!\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[31mErreur :\033[0m %s\n' "$*" >&2; exit 1; }
 
-usage() { sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; }
 
 # Oui par défaut : renvoie 0 sauf si la réponse commence par n/N.
 confirm() {
@@ -211,6 +212,7 @@ main() {
   for arg in "$@"; do
     case "$arg" in
       login) mode="login" ;;
+      revoke) mode="revoke" ;;
       --no-build) build="" ;;
       -h|--help) usage; exit 0 ;;
       *) usage >&2; die "Option inconnue : $arg" ;;
@@ -218,6 +220,16 @@ main() {
   done
 
   check_requirements
+
+  if [[ "$mode" == "revoke" ]]; then
+    [[ -f "$ENV_FILE" ]] || die "Pas de $ENV_FILE : lance d'abord ./deploy.sh"
+    confirm "Couper l'accès de tous les connecteurs Claude ?" || exit 1
+    stop_server
+    "${COMPOSE[@]}" run --rm -T "$SERVICE" node dist/revoke.js
+    start_server
+    echo "Dans Claude.ai, reconnecte le connecteur : la page d'autorisation redemandera ADMIN_PASSWORD."
+    return
+  fi
 
   if [[ "$mode" == "login" ]]; then
     [[ -f "$ENV_FILE" ]] || die "Pas de $ENV_FILE : lance d'abord ./deploy.sh"
