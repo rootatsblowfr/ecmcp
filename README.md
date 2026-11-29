@@ -18,10 +18,6 @@
 
 Local [Model Context Protocol](https://modelcontextprotocol.io/) server (stdio) for [EcoleDirecte](https://www.ecoledirecte.com), the French platform used by students, families, and teachers for homework, messaging, calendars, and more.
 
-> Basé sur [jeromeboivin/EcoleDirecteMCP](https://github.com/jeromeboivin/EcoleDirecteMCP) (MIT, commit `d7b5265`).
-> Ajouts de ce dépôt : prise en charge des **comptes élève**, un **serveur distant (Streamable HTTP) protégé par OAuth**
-> utilisable comme connecteur Claude.ai, et le **déploiement Docker**.
-
 <a name="deploy"></a>
 <p><img src="assets/readme/title-deploy.svg" width="100%" alt="Déploiement sur un VPS (connecteur Claude.ai)" /></p>
 
@@ -220,7 +216,7 @@ Configure your MCP client to launch this server via stdio:
     "ecoledirecte": {
       "command": "node",
       "args": ["dist/index.js"],
-      "cwd": "/path/to/EcoleDirecteMCP"
+      "cwd": "/path/to/ecmcp"
     }
   }
 }
@@ -265,7 +261,7 @@ To use a custom path:
     "ecoledirecte": {
       "command": "node",
       "args": ["dist/index.js"],
-      "cwd": "/path/to/EcoleDirecteMCP",
+      "cwd": "/path/to/ecmcp",
       "env": {
         "ECOLEDIRECTE_CREDENTIALS_FILE": "/secure/path/credentials.json"
       }
@@ -543,4 +539,3 @@ src/
 - Toute copie doit garder visible, dans son README, la mention :
   `Basé sur ecmcp par SBlow : https://github.com/rootatsblowfr/ecmcp`
 
-Les parties reprises de [jeromeboivin/EcoleDirecteMCP](https://github.com/jeromeboivin/EcoleDirecteMCP) restent aussi disponibles sous leur licence MIT d'origine (texte dans [NOTICE](NOTICE)).
