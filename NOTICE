@@ -1,0 +1,71 @@
+ecmcp, serveur MCP EcoleDirecte
+Copyright (C) 2026 SBlow (https://github.com/rootatsblowfr)
+
+Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
+modifier selon les termes de la GNU Affero General Public License publiée par
+la Free Software Foundation, version 3 de la licence, ou (à votre choix) toute
+version ultérieure. Voir le fichier LICENSE.
+
+Ce programme est distribué dans l'espoir qu'il sera utile, mais SANS AUCUNE
+GARANTIE, sans même la garantie implicite de QUALITÉ MARCHANDE ou d'ADÉQUATION
+À UN USAGE PARTICULIER. Voir la GNU Affero General Public License pour plus de
+détails.
+
+
+CONDITION ADDITIONNELLE (AGPL-3.0, section 7, alinéa b)
+-------------------------------------------------------
+
+Toute copie, version modifiée ou oeuvre dérivée de ce programme, en tout ou en
+partie, doit conserver la mention d'attribution suivante, de façon visible :
+
+  - dans le README (ou la documentation principale) du dépôt ou du projet qui
+    la contient ;
+  - et, si le programme a une interface utilisateur, dans ses mentions légales
+    ou sa page « à propos », quand elle existe.
+
+    Basé sur ecmcp par SBlow : https://github.com/rootatsblowfr/ecmcp
+
+Cette mention ne doit pas être retirée ni rendue moins visible.
+
+
+CE QUE ÇA VEUT DIRE, EN BREF (le texte de la licence fait foi)
+---------------------------------------------------------------
+
+  - Vous pouvez utiliser, copier, modifier et redistribuer ce code.
+  - Tout projet qui en reprend une partie doit être publié sous la même
+    licence (AGPL-3.0), avec son code source.
+  - C'est vrai aussi pour un service en ligne : si vous faites tourner une
+    version modifiée sur un serveur accessible à d'autres, vous devez leur
+    donner accès au code source de cette version.
+  - Vous devez mentionner SBlow comme indiqué ci-dessus.
+
+
+CODE TIERS
+----------
+
+Ce projet est basé sur EcoleDirecteMCP de jeromeboivin
+(https://github.com/jeromeboivin/EcoleDirecteMCP, commit d7b5265), publié sous
+licence MIT. Les parties issues de ce projet restent aussi disponibles sous
+cette licence d'origine, dont le texte est reproduit ci-dessous.
+
+  MIT License
+
+  Copyright (c) jeromeboivin
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
