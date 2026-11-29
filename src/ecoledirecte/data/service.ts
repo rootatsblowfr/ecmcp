@@ -1161,6 +1161,12 @@ export class EdDataService {
     }
 
     const url = resolveAttachmentDownloadUrl(attachment, this.http.version);
+    if (url && !isTrustedEcoleDirecteUrl(url)) {
+      return this.failure(
+        `The selected ${query.attachmentKind} attachment points outside ecoledirecte.com; it was not downloaded.`,
+        false,
+      );
+    }
     if (!url) {
       return this.failure(
         `The selected ${query.attachmentKind} attachment does not expose a direct download URL or a telechargement identifier in the day-detail payload. Retry with get_student_cahier_de_textes_day to inspect the attachment metadata.`,
@@ -1179,7 +1185,13 @@ export class EdDataService {
         );
       }
 
-      const bytes = Buffer.from(await download.arrayBuffer());
+      const bytes = await readBodyLimited(download, MAX_DOWNLOAD_BYTES);
+      if (!bytes) {
+        return this.failure(
+          `Attachment is larger than ${MAX_DOWNLOAD_BYTES / (1024 * 1024)} MB; it was not downloaded.`,
+          false,
+        );
+      }
       const mimeType = download.headers.get("content-type") ?? undefined;
       const fileName = fileNameFromDisposition(download.headers.get("content-disposition"))
         ?? attachment.name
@@ -1430,7 +1442,13 @@ export class EdDataService {
         );
       }
 
-      const bytes = Buffer.from(await download.arrayBuffer());
+      const bytes = await readBodyLimited(download, MAX_DOWNLOAD_BYTES);
+      if (!bytes) {
+        return this.failure(
+          `Document is larger than ${MAX_DOWNLOAD_BYTES / (1024 * 1024)} MB; it was not downloaded.`,
+          false,
+        );
+      }
       const mimeType = download.headers.get("content-type") ?? undefined;
       const fileName = fileNameFromDisposition(download.headers.get("content-disposition"))
         ?? entry.libelle
@@ -3010,8 +3028,50 @@ function attachmentsForKind(
   }
 }
 
+/** Largest attachment or document the server will download and return. */
+export const MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
+
+/**
+ * Attachment URLs come from the API payload. They are only followed when they
+ * point to EcoleDirecte over HTTPS: the request carries the session cookies and
+ * tokens, which must never reach another host.
+ */
+export function isTrustedEcoleDirecteUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === "https:" && (host === "ecoledirecte.com" || host.endsWith(".ecoledirecte.com"));
+  } catch {
+    return false;
+  }
+}
+
 function resolveAttachmentUrl(value: string): string {
   return new URL(value, "https://www.ecoledirecte.com").toString();
+}
+
+/** Read a response body, stopping as soon as it grows past `maxBytes`. */
+async function readBodyLimited(response: Response, maxBytes: number): Promise<Buffer | undefined> {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel().catch(() => {});
+    return undefined;
+  }
+  if (!response.body) return Buffer.alloc(0);
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
 }
 
 function resolveAttachmentDownloadUrl(

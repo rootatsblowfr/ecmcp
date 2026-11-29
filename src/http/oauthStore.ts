@@ -104,6 +104,15 @@ export class OAuthStateStore {
     if (changed) await this.save();
   }
 
+  /** Drop every access and refresh token; registered clients stay. Returns how many were removed. */
+  async revokeAllTokens(): Promise<number> {
+    const count = Object.keys(this.state.accessTokens).length + Object.keys(this.state.refreshTokens).length;
+    this.state.accessTokens = {};
+    this.state.refreshTokens = {};
+    await this.save();
+    return count;
+  }
+
   private evictOldClients(): void {
     const clients = Object.values(this.state.clients);
     if (clients.length <= MAX_CLIENTS) return;

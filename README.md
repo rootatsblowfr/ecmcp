@@ -114,14 +114,26 @@ Pour vérifier l'état : « Quel est le statut de connexion EcoleDirecte ? » (o
 ### Sécurité
 
 - Seul le détenteur de `ADMIN_PASSWORD` peut autoriser un client. Au bout de 5 mauvais mots de passe, la demande est
-  annulée, et la page est limitée à 20 envois par IP toutes les 15 minutes.
+  annulée, et la page est limitée à 20 envois par IP toutes les 15 minutes. Après 50 mots de passe faux en 24 heures,
+  toutes IP confondues, la page se bloque : attends, ou redémarre le conteneur pour la débloquer.
+- La page d'autorisation affiche l'identifiant du connecteur, sa date d'enregistrement et son adresse de retour.
+  N'autorise que si tu viens d'ajouter ou de reconnecter le connecteur toi-même : quelqu'un d'autre peut t'envoyer un
+  lien qui ouvre cette page pour son propre compte Claude.
 - Les clients OAuth ne peuvent enregistrer que des URL de retour sur `claude.ai` / `claude.com`
   (`OAUTH_ALLOWED_REDIRECT_HOSTS`), ce qui empêche d'utiliser la page pour envoyer un code d'accès vers un autre site.
 - Les tokens sont stockés hachés (SHA-256) dans `/data/oauth.json` (0600). Chaque token n'est accepté que pour la ressource `/mcp`.
 - Les requêtes dont le header `Host` n'est pas celui de `PUBLIC_URL` sont refusées.
 - Le conteneur tourne en utilisateur non-root. `/data` est en 0700.
-- **Révoquer tous les accès** : `docker compose exec ecoledirecte-mcp rm /data/oauth.json && docker compose restart`,
-  puis change `ADMIN_PASSWORD` si tu penses qu'il a fuité.
+- En mode distant, les outils `import_session`, `logout` et `logout_full` n'existent pas : un texte lu dans les données
+  EcoleDirecte ne peut pas pousser Claude à lire un fichier du serveur ou à effacer la session. Pour refaire la
+  connexion, utilise `./deploy.sh login`.
+- Les pièces jointes ne sont téléchargées que depuis `https://*.ecoledirecte.com`, jusqu'à 20 Mo : les cookies et
+  jetons de session ne partent jamais vers un autre site.
+- Les noms de profil sont limités à `a-z`, `0-9`, `-` et `_` (32 caractères), pour qu'ils ne puissent pas sortir de `/data`.
+- **Révoquer tous les accès** : `./deploy.sh revoke`, puis reconnecte le connecteur dans Claude.ai. Change aussi
+  `ADMIN_PASSWORD` dans `.env` si tu penses qu'il a fuité.
+- `/data/credentials.json` contient le mot de passe EcoleDirecte **en clair** (protégé en 0600 dans le volume). Une
+  sauvegarde du volume le contient aussi : garde-la au même niveau de protection que `.env`.
 - Ce serveur utilise l'API privée d'EcoleDirecte (rétro-ingénierie, sans API officielle) : elle peut changer sans
   préavis.
 

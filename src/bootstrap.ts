@@ -74,9 +74,9 @@ export async function restoreAuth(auth: AuthService): Promise<void> {
   }
 }
 
-export function createMcpServer(services: Services): McpServer {
+export function createMcpServer(services: Services, options: { remote?: boolean } = {}): McpServer {
   const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
-  registerTools(server, services.auth);
+  registerTools(server, services.auth, { remote: options.remote ?? false });
   registerDataTools(server, services.data);
   return server;
 }

@@ -60,8 +60,6 @@ export function loadHttpConfig(env: NodeJS.ProcessEnv = process.env): HttpConfig
     throw new Error(`Invalid configuration:\n- ${errors.join("\n- ")}`);
   }
 
-  const dataDir = env.ECOLEDIRECTE_DATA_DIR || join(homedir(), ".ecoledirecte");
-
   return {
     publicUrl,
     adminPassword,
@@ -70,8 +68,14 @@ export function loadHttpConfig(env: NodeJS.ProcessEnv = process.env): HttpConfig
     allowedHosts: list(env.ALLOWED_HOSTS) ?? [publicUrl.hostname],
     allowedRedirectHosts: list(env.OAUTH_ALLOWED_REDIRECT_HOSTS) ?? DEFAULT_REDIRECT_HOSTS,
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
-    oauthStateFile: env.OAUTH_STATE_FILE || join(dataDir, "oauth.json"),
+    oauthStateFile: oauthStateFilePath(env),
   };
+}
+
+/** Where the OAuth clients and token hashes are kept. */
+export function oauthStateFilePath(env: NodeJS.ProcessEnv = process.env): string {
+  const dataDir = env.ECOLEDIRECTE_DATA_DIR || join(homedir(), ".ecoledirecte");
+  return env.OAUTH_STATE_FILE || join(dataDir, "oauth.json");
 }
 
 function list(value: string | undefined): string[] | undefined {

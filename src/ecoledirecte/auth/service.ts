@@ -14,6 +14,7 @@ import { EdHttpClient } from "../http/client.js";
 import { doubleAuthUrl, loginUrl, probeUrl, renewTokenUrl, switchRoleUrl } from "../api/constants.js";
 import { ApiCode, normalizeLoginResponse, normalizeProbeResponse, type RawApiResponse } from "../api/normalize.js";
 import type { AuthStore } from "./store.js";
+import { assertValidProfileName } from "./types.js";
 import type {
   AuthState,
   LoginFactor,
@@ -60,6 +61,7 @@ export class AuthService {
   }
 
   async setActiveProfile(profile: ProfileName | undefined): Promise<void> {
+    if (profile !== undefined) assertValidProfileName(profile);
     if (profile === this.activeProfile) return;
 
     // Clear current in-memory state when switching profiles

@@ -182,6 +182,20 @@ describe("HTTP app (OAuth + Streamable HTTP)", () => {
     expect(await wrong.text()).toContain("Mot de passe incorrect");
   });
 
+  it("shows which connector asks for access on the consent page", async () => {
+    const reg = (await (await register()).json()) as { client_id: string };
+    const url = new URL(`${base}/authorize`);
+    url.searchParams.set("response_type", "code");
+    url.searchParams.set("client_id", reg.client_id);
+    url.searchParams.set("redirect_uri", REDIRECT_URI);
+    url.searchParams.set("code_challenge", pkce().challenge);
+    url.searchParams.set("code_challenge_method", "S256");
+    const html = await (await fetch(url, { redirect: "manual" })).text();
+    expect(html).toContain(reg.client_id.slice(0, 12));
+    expect(html).toContain("claude.ai");
+    expect(html).toContain("enregistré");
+  });
+
   it("redirects with access_denied when the user refuses", async () => {
     const reg = (await (await register()).json()) as { client_id: string };
     const requestId = await startAuthorize(reg.client_id, pkce().challenge);
@@ -234,6 +248,10 @@ describe("HTTP app (OAuth + Streamable HTTP)", () => {
     const { tools } = await client.listTools();
     const names = tools.map((tool) => tool.name);
     expect(names).toEqual(expect.arrayContaining(["login", "submit_doubleauth", "get_student_notes", "get_student_cahier_de_textes"]));
+    // Local-only and destructive tools are not offered remotely.
+    expect(names).not.toContain("import_session");
+    expect(names).not.toContain("logout");
+    expect(names).not.toContain("logout_full");
     const notes = tools.find((tool) => tool.name === "get_student_notes")!;
     expect(notes.inputSchema.type).toBe("object");
     expect(Object.keys(notes.inputSchema.properties ?? {})).toContain("students");

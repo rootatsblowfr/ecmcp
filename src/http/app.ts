@@ -78,7 +78,7 @@ export async function createHttpApp(config: HttpConfig, services: Services): Pro
   // Stateless: one MCP server + transport per request. The EcoleDirecte
   // session lives in the shared services, and tool calls are serialized there.
   app.post(MCP_PATH, bearer, async (req: Request, res: Response) => {
-    const server = createMcpServer(services);
+    const server = createMcpServer(services, { remote: true });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

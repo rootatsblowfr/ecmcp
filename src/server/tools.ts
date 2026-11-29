@@ -7,13 +7,30 @@ import { z } from "zod";
 import type { AuthService } from "../ecoledirecte/auth/service.js";
 import { parseSessionFile } from "../ecoledirecte/auth/sessionImport.js";
 import { log } from "../ecoledirecte/logging.js";
+import { PROFILE_NAME_PATTERN } from "../ecoledirecte/auth/types.js";
 
-export function registerTools(server: McpServer, auth: AuthService): void {
+export interface RegisterToolsOptions {
+  /**
+   * Remote (HTTP) server: leave out the tools that only make sense on the
+   * owner's machine (import_session reads a local file path) and the ones that
+   * wipe the session or saved credentials, so text read from EcoleDirecte data
+   * cannot talk the model into using them. On the VPS, `deploy.sh login` redoes
+   * the login instead.
+   */
+  remote?: boolean;
+}
+
+const profileSchema = z
+  .string()
+  .regex(PROFILE_NAME_PATTERN, "1 to 32 lowercase letters, digits, '-' or '_'")
+  .optional();
+
+export function registerTools(server: McpServer, auth: AuthService, options: RegisterToolsOptions = {}): void {
   // ── login ────────────────────────────────────────────────────
   server.tool(
     "login",
     "Authenticate with EcoleDirecte using credentials stored in the configured credentials file. Optionally specify a named profile (e.g. 'parent', 'teacher') to isolate credentials.",
-    { profile: z.string().optional() },
+    { profile: profileSchema },
     async ({ profile }) => {
       log("info", "login tool invoked");
       if (profile) await auth.setActiveProfile(profile);
@@ -47,10 +64,10 @@ export function registerTools(server: McpServer, auth: AuthService): void {
   );
 
   // ── import_session ───────────────────────────────────────────
-  server.tool(
+  if (!options.remote) server.tool(
     "import_session",
     "Import an existing session from a browser-export JSON file. Optionally specify a named profile to store the session under.",
-    { filePath: z.string(), profile: z.string().optional() },
+    { filePath: z.string(), profile: profileSchema },
     async ({ filePath, profile }) => {
       log("info", "import_session tool invoked");
       try {
@@ -84,10 +101,10 @@ export function registerTools(server: McpServer, auth: AuthService): void {
   });
 
   // ── logout ───────────────────────────────────────────────────
-  server.tool(
+  if (!options.remote) server.tool(
     "logout",
     "Clear the current session (keeps saved credentials). Optionally specify a profile.",
-    { profile: z.string().optional() },
+    { profile: profileSchema },
     async ({ profile }) => {
       log("info", "logout tool invoked");
       if (profile) await auth.setActiveProfile(profile);
@@ -97,10 +114,10 @@ export function registerTools(server: McpServer, auth: AuthService): void {
   );
 
   // ── logout_full ──────────────────────────────────────────────
-  server.tool(
+  if (!options.remote) server.tool(
     "logout_full",
     "Clear both the current session and saved credentials. Optionally specify a profile.",
-    { profile: z.string().optional() },
+    { profile: profileSchema },
     async ({ profile }) => {
       log("info", "logout_full tool invoked");
       if (profile) await auth.setActiveProfile(profile);
@@ -113,7 +130,7 @@ export function registerTools(server: McpServer, auth: AuthService): void {
   server.tool(
     "validate_session",
     "Validate the current session against the live API. Optionally specify a profile.",
-    { profile: z.string().optional() },
+    { profile: profileSchema },
     async ({ profile }) => {
       log("info", "validate_session tool invoked");
       if (profile) await auth.setActiveProfile(profile);

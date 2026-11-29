@@ -88,6 +88,14 @@ describe("FileAuthStore", () => {
     expect(await store.loadSession()).toBeUndefined();
   });
 
+  it("refuses profile names that could leave the data directory", async () => {
+    const store = new FileAuthStore({ dir });
+    for (const bad of ["../escape", "a/b", "..", "UPPER", "x".repeat(33)]) {
+      await expect(store.saveCredentials({ identifiant: "u", motdepasse: "p" }, bad)).rejects.toThrow(/Invalid profile name/);
+    }
+    await expect(store.saveCredentials({ identifiant: "u", motdepasse: "p" }, "parent")).resolves.toBeUndefined();
+  });
+
   it("writes files with restricted permissions", async () => {
     await store.saveCredentials(creds);
     const raw = await readFile(join(dir, "credentials.json"), "utf-8");

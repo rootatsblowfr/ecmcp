@@ -170,3 +170,14 @@ export interface StoredProfileIndex {
   active?: ProfileName;
   profiles: ProfileName[];
 }
+
+/** Profile names become directory names: keep them to a safe, simple set. */
+export const PROFILE_NAME_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+
+export function assertValidProfileName(profile: string): void {
+  if (!PROFILE_NAME_PATTERN.test(profile)) {
+    throw new Error(
+      `Invalid profile name "${profile}": use 1 to 32 lowercase letters, digits, "-" or "_", starting with a letter or digit.`,
+    );
+  }
+}

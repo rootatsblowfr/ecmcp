@@ -37,6 +37,9 @@ const CODE_TTL_MS = 5 * 60 * 1000;
 const PENDING_TTL_MS = 10 * 60 * 1000;
 const MAX_PASSWORD_ATTEMPTS = 5;
 const MAX_PENDING = 100;
+/** Wrong passwords allowed across all requests and IPs before the consent page locks. */
+export const MAX_FAILURES_PER_WINDOW = 50;
+const FAILURE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export interface SingleUserOAuthOptions {
   adminPassword: string;
@@ -50,6 +53,7 @@ export interface SingleUserOAuthOptions {
 interface PendingAuthorization {
   clientId: string;
   clientName: string;
+  client: ConsentClientInfo;
   params: AuthorizationParams;
   expiresAt: number;
   attempts: number;
@@ -66,6 +70,8 @@ interface AuthorizationCode {
 export class SingleUserOAuthProvider implements OAuthServerProvider {
   private readonly pending = new Map<string, PendingAuthorization>();
   private readonly codes = new Map<string, AuthorizationCode>();
+  /** Timestamps of wrong admin passwords, all requests and IPs together. */
+  private failures: number[] = [];
   private readonly passwordDigest: Buffer;
 
   readonly clientsStore: OAuthRegisteredClientsStore;
@@ -97,14 +103,16 @@ export class SingleUserOAuthProvider implements OAuthServerProvider {
     }
     this.prunePending();
     const requestId = randomToken();
+    const info = consentClientInfo(client, params);
     this.pending.set(requestId, {
       clientId: client.client_id,
-      clientName: client.client_name ?? client.client_id,
+      clientName: info.name,
+      client: info,
       params,
       expiresAt: Date.now() + PENDING_TTL_MS,
       attempts: 0,
     });
-    sendPage(res, 200, renderConsentPage(requestId, client.client_name ?? client.client_id));
+    sendPage(res, 200, renderConsentPage(requestId, info));
   }
 
   /** POST handler of the consent form (urlencoded body). */
@@ -125,8 +133,22 @@ export class SingleUserOAuthProvider implements OAuthServerProvider {
       return;
     }
 
+    if (this.isLockedOut()) {
+      log("warn", "OAuth consent locked: too many wrong admin passwords", { ip: req.ip });
+      sendPage(
+        res,
+        429,
+        renderMessagePage(
+          "Connexion bloquée",
+          "Trop de mots de passe faux ces dernières 24 heures. Attends, ou redémarre le serveur pour débloquer.",
+        ),
+      );
+      return;
+    }
+
     const password = typeof body.password === "string" ? body.password : "";
     if (!timingSafeEqual(sha256(password), this.passwordDigest)) {
+      this.failures.push(Date.now());
       pending.attempts += 1;
       log("warn", "OAuth consent: wrong admin password", { attempts: pending.attempts, ip: req.ip });
       if (pending.attempts >= MAX_PASSWORD_ATTEMPTS) {
@@ -134,7 +156,7 @@ export class SingleUserOAuthProvider implements OAuthServerProvider {
         redirectWith(res, pending.params, { error: "access_denied", error_description: "Trop d'essais" });
         return;
       }
-      sendPage(res, 401, renderConsentPage(requestId, pending.clientName, "Mot de passe incorrect."));
+      sendPage(res, 401, renderConsentPage(requestId, pending.client, "Mot de passe incorrect."));
       return;
     }
 
@@ -237,6 +259,12 @@ export class SingleUserOAuthProvider implements OAuthServerProvider {
     };
   }
 
+  private isLockedOut(): boolean {
+    const since = Date.now() - FAILURE_WINDOW_MS;
+    this.failures = this.failures.filter((time) => time > since);
+    return this.failures.length >= MAX_FAILURES_PER_WINDOW;
+  }
+
   private prunePending(): void {
     const now = Date.now();
     for (const [id, entry] of this.pending) {
@@ -259,6 +287,33 @@ export class SingleUserOAuthProvider implements OAuthServerProvider {
 }
 
 // ── Helpers ────────────────────────────────────────────────────
+
+/** What the consent page shows so the owner can tell their own connector from someone else's. */
+interface ConsentClientInfo {
+  name: string;
+  /** Short form of the client id, enough to compare with the one Claude shows. */
+  shortId: string;
+  registeredAt?: string;
+  redirectHost: string;
+}
+
+function consentClientInfo(client: OAuthClientInformationFull, params: AuthorizationParams): ConsentClientInfo {
+  let redirectHost = params.redirectUri;
+  try {
+    redirectHost = new URL(params.redirectUri).host;
+  } catch {
+    // keep the raw value
+  }
+  const issued = client.client_id_issued_at;
+  return {
+    name: client.client_name ?? client.client_id,
+    shortId: client.client_id.length > 12 ? `${client.client_id.slice(0, 12)}...` : client.client_id,
+    ...(issued
+      ? { registeredAt: new Date(issued * 1000).toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) }
+      : {}),
+    redirectHost,
+  };
+}
 
 function randomToken(): string {
   return randomBytes(32).toString("base64url");
@@ -360,6 +415,11 @@ const PAGE_STYLE = `
   button:hover, button:focus-visible { border-color: var(--fg); outline: none; }
   button.primary { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
   button.primary:hover, button.primary:focus-visible { filter: brightness(1.08); border-color: var(--yellow); }
+  dl { margin: 0 0 18px; padding: 10px 12px; background: var(--bg); border: 2px solid var(--line);
+       display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px; }
+  dt { color: var(--dim); }
+  dd { margin: 0; color: var(--fg); overflow-wrap: anywhere; }
+  .warn { font-size: 12px; color: var(--muted); border-left: 4px solid var(--yellow); padding-left: 10px; }
   footer { padding: 10px 16px; border-top: 2px solid var(--line); color: var(--dim); font-size: 11px; }
 `;
 
@@ -381,12 +441,18 @@ function layout(title: string, content: string): string {
 </html>`;
 }
 
-function renderConsentPage(requestId: string, clientName: string, error?: string): string {
+function renderConsentPage(requestId: string, client: ConsentClientInfo, error?: string): string {
   return layout(
     "Autoriser l'accès à EcoleDirecte",
     `<div class="prompt" aria-hidden="true">root@ecmcp:~$ <b>./autoriser</b></div>
 <h1>Autoriser l'accès à EcoleDirecte</h1>
-<p><strong>${escapeHtml(clientName)}</strong> demande l'accès à ton serveur MCP EcoleDirecte.</p>
+<p><strong>${escapeHtml(client.name)}</strong> demande l'accès à ton serveur MCP EcoleDirecte.</p>
+<dl>
+  <dt>connecteur</dt><dd>${escapeHtml(client.shortId)}</dd>
+  ${client.registeredAt ? `<dt>enregistré</dt><dd>${escapeHtml(client.registeredAt)}</dd>` : ""}
+  <dt>retour vers</dt><dd>${escapeHtml(client.redirectHost)}</dd>
+</dl>
+<p class="warn">Autorise seulement si tu viens d'ajouter ou de reconnecter ce connecteur toi-même. Un lien reçu par quelqu'un d'autre peut ouvrir cette page pour son propre compte Claude.</p>
 ${error ? `<div class="error" role="alert">${escapeHtml(error)}</div>` : ""}
 <form method="post" action="${APPROVE_PATH}">
   <input type="hidden" name="request_id" value="${escapeHtml(requestId)}">
