@@ -319,22 +319,48 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+// Gruvbox theme: square corners, monospace, dark by default with a light variant.
+// The CSP allows no external resources, so fonts fall back to local monospace faces.
 const PAGE_STYLE = `
-  body { font-family: system-ui, sans-serif; background: #f4f5f7; color: #1d2433; margin: 0;
-         min-height: 100vh; display: flex; align-items: center; justify-content: center; }
-  main { background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.08);
-         padding: 32px; width: min(380px, 90vw); }
-  h1 { font-size: 1.25rem; margin: 0 0 8px; }
-  p { margin: 0 0 20px; line-height: 1.45; color: #4a5468; }
-  label { display: block; font-weight: 600; margin-bottom: 6px; }
-  input[type=password] { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 1rem;
-         border: 1px solid #c8cdd8; border-radius: 8px; margin-bottom: 16px; }
-  .error { color: #b42318; font-weight: 600; margin-bottom: 16px; }
+  :root { --bg: #1d2021; --card: #282828; --line: #3c3836; --line2: #504945; --fg: #ebdbb2;
+          --muted: #a89984; --dim: #928374; --yellow: #fabd2f; --red: #fb4934; --aqua: #8ec07c;
+          --ink: #1d2021; color-scheme: dark; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f9f5d7; --card: #fbf1c7; --line: #d5c4a1; --line2: #bdae93; --fg: #3c3836;
+            --muted: #7c6f64; --dim: #928374; --yellow: #b57614; --red: #9d0006; --aqua: #427b58;
+            --ink: #fbf1c7; color-scheme: light; }
+  }
+  * { box-sizing: border-box; border-radius: 0; }
+  body { font-family: "JetBrains Mono", "Fira Code", "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+         background: var(--bg); color: var(--fg); margin: 0; min-height: 100vh;
+         display: flex; align-items: center; justify-content: center; font-size: 15px; }
+  main { background: var(--card); border: 2px solid var(--line); border-top: 4px solid var(--yellow);
+         width: min(420px, 92vw); }
+  .bar { display: flex; align-items: center; gap: 6px; padding: 10px 16px; border-bottom: 2px solid var(--line);
+         color: var(--dim); font-size: 12px; }
+  .bar i { width: 10px; height: 10px; display: inline-block; }
+  .bar span { margin-left: auto; }
+  .body { padding: 24px; }
+  .prompt { color: var(--aqua); font-size: 13px; margin: 0 0 14px; }
+  .prompt b { color: var(--fg); font-weight: 400; }
+  h1 { font-size: 1.2rem; margin: 0 0 10px; color: var(--yellow); }
+  p { margin: 0 0 20px; line-height: 1.55; color: var(--muted); }
+  strong { color: var(--aqua); }
+  label { display: block; font-weight: 700; margin-bottom: 8px; font-size: 13px; }
+  label::before { content: "> "; color: var(--yellow); }
+  input[type=password] { width: 100%; padding: 11px 12px; font: inherit; color: var(--fg);
+         background: var(--bg); border: 2px solid var(--line2); margin-bottom: 18px; outline: none; }
+  input[type=password]:focus { border-color: var(--yellow); }
+  .error { color: var(--red); border-left: 4px solid var(--red); background: var(--bg);
+           padding: 8px 12px; font-weight: 700; margin-bottom: 16px; }
   /* Approve comes first in the DOM so Enter submits it; shown on the right. */
-  .actions { display: flex; flex-direction: row-reverse; gap: 8px; }
-  button { flex: 1; padding: 10px; font-size: 1rem; border-radius: 8px; border: 1px solid #c8cdd8;
-           background: #fff; cursor: pointer; }
-  button.primary { background: #2f5bea; border-color: #2f5bea; color: #fff; font-weight: 600; }
+  .actions { display: flex; flex-direction: row-reverse; gap: 10px; }
+  button { flex: 1; padding: 11px; font: inherit; font-weight: 700; cursor: pointer;
+           color: var(--fg); background: transparent; border: 2px solid var(--line2); }
+  button:hover, button:focus-visible { border-color: var(--fg); outline: none; }
+  button.primary { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
+  button.primary:hover, button.primary:focus-visible { filter: brightness(1.08); border-color: var(--yellow); }
+  footer { padding: 10px 16px; border-top: 2px solid var(--line); color: var(--dim); font-size: 11px; }
 `;
 
 function layout(title: string, content: string): string {
@@ -343,17 +369,23 @@ function layout(title: string, content: string): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>${escapeHtml(title)}</title>
 <style>${PAGE_STYLE}</style>
 </head>
-<body><main>${content}</main></body>
+<body><main>
+<div class="bar" aria-hidden="true"><i style="background:#fb4934"></i><i style="background:#fabd2f"></i><i style="background:#b8bb26"></i><span>ecmcp / oauth</span></div>
+<div class="body">${content}</div>
+<footer>OAuth 2.1 + PKCE, connexion réservée au propriétaire</footer>
+</main></body>
 </html>`;
 }
 
 function renderConsentPage(requestId: string, clientName: string, error?: string): string {
   return layout(
     "Autoriser l'accès à EcoleDirecte",
-    `<h1>Autoriser l'accès à EcoleDirecte</h1>
+    `<div class="prompt" aria-hidden="true">root@ecmcp:~$ <b>./autoriser</b></div>
+<h1>Autoriser l'accès à EcoleDirecte</h1>
 <p><strong>${escapeHtml(clientName)}</strong> demande l'accès à ton serveur MCP EcoleDirecte.</p>
 ${error ? `<div class="error" role="alert">${escapeHtml(error)}</div>` : ""}
 <form method="post" action="${APPROVE_PATH}">
